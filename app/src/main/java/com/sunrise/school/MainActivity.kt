@@ -3,6 +3,8 @@ package com.sunrise.school
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -15,7 +17,10 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private val students = mutableListOf<Student>()
+    private val attendance = mutableMapOf<String, String>()
+
     private lateinit var root: LinearLayout
+    private var currentUser: UserAccount? = null
 
     private val blue = 0xFF1565C0.toInt()
     private val darkBlue = 0xFF0D47A1.toInt()
@@ -26,7 +31,7 @@ class MainActivity : Activity() {
         showLogin()
     }
 
-    private fun setupScreen(): LinearLayout {
+    private fun setupScreen() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
@@ -37,18 +42,25 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(root)
         setContentView(scroll)
-        return root
     }
 
     private fun addTitle(text: String) {
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             this.text = text
             textSize = 25f
             setTextColor(darkBlue)
             gravity = Gravity.CENTER
             setPadding(8, 24, 8, 24)
-        }
-        root.addView(title)
+        })
+    }
+
+    private fun addText(text: String) {
+        root.addView(TextView(this).apply {
+            this.text = text
+            textSize = 17f
+            setTextColor(0xFF222222.toInt())
+            setPadding(8, 12, 8, 12)
+        })
     }
 
     private fun addButton(text: String, action: () -> Unit) {
@@ -68,65 +80,75 @@ class MainActivity : Activity() {
         root.addView(button, params)
     }
 
-    private fun addText(text: String, size: Float = 16f) {
-        val view = TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(0xFF222222.toInt())
-            setPadding(8, 10, 8, 10)
+    private fun createField(label: String, value: String = ""): EditText {
+        val field = EditText(this).apply {
+            hint = label
+            textSize = 16f
+            setText(value)
         }
-        root.addView(view)
+        root.addView(field)
+        return field
     }
 
     private fun showLogin() {
         setupScreen()
         addTitle("مدارس صن رايز")
         addText("مرحباً بك في نظام إدارة المدارس")
+        addText("أدخل بيانات حسابك التجريبي")
 
-        val username = EditText(this).apply {
-            hint = "اسم المستخدم"
-            textSize = 16f
-        }
-        root.addView(username)
+        val username = createField("اسم المستخدم")
 
-        val password = EditText(this).apply {
-            hint = "كلمة المرور"
-            textSize = 16f
+        val password = createField("كلمة المرور").apply {
             inputType = 129
         }
-        root.addView(password)
 
         addButton("تسجيل الدخول") {
-            if (
-                username.text.toString().trim() == "admin" &&
-                password.text.toString() == "123456"
-            ) {
-                showDashboard()
-            } else {
+            val account = TestAccounts.login(
+                username.text.toString(),
+                password.text.toString()
+            )
+
+            if (account == null) {
                 Toast.makeText(
                     this,
-                    "اسم المستخدم أو كلمة المرور غير صحيحة",
-                    Toast.LENGTH_LONG
+                    "بيانات الدخول غير صحيحة",
+                    Toast.LENGTH_SHORT
                 ).show()
+            } else {
+                currentUser = account
+                openDashboard(account)
             }
         }
     }
 
-    private fun showDashboard() {
+    private fun openDashboard(user: UserAccount) {
+        when (user.role) {
+            UserRole.ADMIN -> showAdminDashboard()
+            UserRole.TEACHER -> showTeacherDashboard()
+            UserRole.PARENT -> showParentDashboard()
+            UserRole.STUDENT -> showStudentDashboard()
+        }
+    }
+
+    private fun showAdminDashboard() {
         setupScreen()
         addTitle("لوحة الإدارة")
-        addText("مرحباً بك في نظام مدارس صن رايز")
+        addText("مرحباً بك في حساب الإدارة")
 
         addButton("إدارة الطلاب") {
             showStudents()
         }
 
-        addButton("إضافة طالب") {
+        addButton("إضافة طالب جديد") {
             showStudentForm()
         }
 
+        addButton("إدارة المعلمين") {
+            showTeachers()
+        }
+
         addButton("تسجيل الخروج") {
-            showLogin()
+            logout()
         }
     }
 
@@ -134,15 +156,11 @@ class MainActivity : Activity() {
         setupScreen()
         addTitle("إدارة الطلاب")
 
-        addButton("إضافة طالب جديد") {
+        addButton("إضافة طالب") {
             showStudentForm()
         }
 
-        val search = EditText(this).apply {
-            hint = "ابحث باسم الطالب أو رقمه"
-            textSize = 16f
-        }
-        root.addView(search)
+        val search = createField("ابحث باسم الطالب أو رقمه")
 
         val results = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -153,21 +171,20 @@ class MainActivity : Activity() {
             results.removeAllViews()
 
             val filtered = students.filter {
-                it.name.contains(query, ignoreCase = true) ||
-                it.studentNumber.contains(query, ignoreCase = true)
+                it.name.contains(query, true) ||
+                it.studentNumber.contains(query, true)
             }
 
             if (filtered.isEmpty()) {
-                val empty = TextView(this).apply {
-                    text = "لا توجد نتائج"
-                    textSize = 17f
+                results.addView(TextView(this).apply {
+                    text = "لا توجد بيانات طلاب حالياً"
+                    textSize = 16f
                     setPadding(8, 20, 8, 20)
-                }
-                results.addView(empty)
+                })
             }
 
             filtered.forEach { student ->
-                val item = TextView(this).apply {
+                results.addView(TextView(this).apply {
                     text = """
                         اسم الطالب: ${student.name}
                         الرقم: ${student.studentNumber}
@@ -179,23 +196,20 @@ class MainActivity : Activity() {
                     setTextColor(0xFF222222.toInt())
                     setPadding(12, 18, 12, 18)
                     setBackgroundColor(white)
-                }
+                })
 
-                results.addView(item)
-
-                val editButton = Button(this).apply {
+                val edit = Button(this).apply {
                     text = "تعديل بيانات الطالب"
                     setOnClickListener {
                         showStudentForm(student)
                     }
                 }
-                results.addView(editButton)
+                results.addView(edit)
 
-                val deleteButton = Button(this).apply {
+                val delete = Button(this).apply {
                     text = "حذف الطالب"
                     setOnClickListener {
                         AlertDialog.Builder(this@MainActivity)
-                            .setTitle("حذف الطالب")
                             .setMessage("هل تريد حذف ${student.name}؟")
                             .setPositiveButton("حذف") { _, _ ->
                                 students.remove(student)
@@ -205,59 +219,70 @@ class MainActivity : Activity() {
                             .show()
                     }
                 }
-                results.addView(deleteButton)
+                results.addView(delete)
             }
         }
 
-        search.addTextChangedListener(
-            object : android.text.TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?, start: Int, count: Int, after: Int
-                ) {}
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
 
-                override fun onTextChanged(
-                    s: CharSequence?, start: Int, before: Int, count: Int
-                ) {
-                    refresh(s.toString())
-                }
-
-                override fun afterTextChanged(
-                    s: android.text.Editable?
-                ) {}
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                refresh(s.toString())
             }
-        )
+
+            override fun afterTextChanged(s: Editable?) {}
+        })
 
         refresh()
 
-        addButton("العودة إلى لوحة الإدارة") {
-            showDashboard()
+        addButton("العودة للإدارة") {
+            showAdminDashboard()
         }
     }
 
     private fun showStudentForm(student: Student? = null) {
         setupScreen()
-        addTitle(if (student == null) "إضافة طالب" else "تعديل بيانات الطالب")
+        addTitle(if (student == null) "إضافة طالب" else "تعديل طالب")
 
-        val number = createField("رقم الطالب", student?.studentNumber ?: "")
-        val name = createField("اسم الطالب", student?.name ?: "")
-        val grade = createField("الصف الدراسي", student?.grade ?: "")
-        val parent = createField("اسم ولي الأمر", student?.parentName ?: "")
-        val phone = createField("رقم هاتف ولي الأمر", student?.parentPhone ?: "")
+        val number = createField(
+            "رقم الطالب",
+            student?.studentNumber ?: ""
+        )
+        val name = createField(
+            "اسم الطالب",
+            student?.name ?: ""
+        )
+        val grade = createField(
+            "الصف الدراسي",
+            student?.grade ?: ""
+        )
+        val parent = createField(
+            "اسم ولي الأمر",
+            student?.parentName ?: ""
+        )
+        val phone = createField(
+            "هاتف ولي الأمر",
+            student?.parentPhone ?: ""
+        )
 
         addButton("حفظ البيانات") {
-            val studentName = name.text.toString().trim()
             val studentNumber = number.text.toString().trim()
+            val studentName = name.text.toString().trim()
 
-            if (studentName.isEmpty() || studentNumber.isEmpty()) {
+            if (studentNumber.isEmpty() || studentName.isEmpty()) {
                 Toast.makeText(
                     this,
-                    "يرجى إدخال اسم الطالب ورقمه",
-                    Toast.LENGTH_LONG
+                    "أدخل رقم الطالب واسمه",
+                    Toast.LENGTH_SHORT
                 ).show()
                 return@addButton
             }
 
-            val updatedStudent = Student(
+            val updated = Student(
                 id = student?.id ?: System.currentTimeMillis().toString(),
                 studentNumber = studentNumber,
                 name = studentName,
@@ -267,35 +292,148 @@ class MainActivity : Activity() {
             )
 
             if (student == null) {
-                students.add(updatedStudent)
+                students.add(updated)
             } else {
                 val index = students.indexOf(student)
-                if (index >= 0) {
-                    students[index] = updatedStudent
-                }
+                if (index >= 0) students[index] = updated
             }
 
-            Toast.makeText(
-                this,
-                "تم حفظ بيانات الطالب",
-                Toast.LENGTH_SHORT
-            ).show()
-
+            Toast.makeText(this, "تم الحفظ", Toast.LENGTH_SHORT).show()
             showStudents()
         }
 
-        addButton("إلغاء والعودة") {
+        addButton("رجوع") {
             showStudents()
         }
     }
 
-    private fun createField(label: String, value: String): EditText {
-        val field = EditText(this).apply {
-            hint = label
-            textSize = 16f
-            setText(value)
+    private fun showTeachers() {
+        setupScreen()
+        addTitle("إدارة المعلمين")
+        addText("هذه شاشة تجريبية لإدارة المعلمين.")
+        addText("سنضيف تسجيل بيانات المعلمين وتحديد الفصول في الخطوة القادمة.")
+
+        addButton("العودة للإدارة") {
+            showAdminDashboard()
         }
-        root.addView(field)
-        return field
+    }
+
+    private fun showTeacherDashboard() {
+        setupScreen()
+        addTitle("حساب المعلم")
+        addText("مرحباً بك أيها المعلم")
+
+        addButton("عرض الطلاب") {
+            showTeacherStudents()
+        }
+
+        addButton("تسجيل الحضور والغياب") {
+            showAttendance()
+        }
+
+        addButton("تسجيل الخروج") {
+            logout()
+        }
+    }
+
+    private fun showTeacherStudents() {
+        setupScreen()
+        addTitle("طلاب المعلم")
+
+        if (students.isEmpty()) {
+            addText("لا يوجد طلاب مسجلون حالياً.")
+        } else {
+            students.forEach {
+                addText("${it.name} - الصف ${it.grade}")
+            }
+        }
+
+        addButton("رجوع") {
+            showTeacherDashboard()
+        }
+    }
+
+    private fun showAttendance() {
+        setupScreen()
+        addTitle("الحضور والغياب")
+
+        if (students.isEmpty()) {
+            addText("أضف طلاباً من حساب الإدارة أولاً.")
+        }
+
+        students.forEach { student ->
+            addText(student.name)
+
+            addButton("حاضر") {
+                attendance[student.id] = "حاضر"
+                Toast.makeText(this, "تم تسجيل الحضور", Toast.LENGTH_SHORT).show()
+            }
+
+            addButton("غائب") {
+                attendance[student.id] = "غائب"
+                Toast.makeText(this, "تم تسجيل الغياب", Toast.LENGTH_SHORT).show()
+            }
+
+            addText("الحالة: ${attendance[student.id] ?: "لم تسجل بعد"}")
+        }
+
+        addButton("رجوع") {
+            showTeacherDashboard()
+        }
+    }
+
+    private fun showParentDashboard() {
+        setupScreen()
+        addTitle("حساب ولي الأمر")
+        addText("مرحباً بك في متابعة الأبناء")
+
+        addText("ستظهر هنا بيانات الأبناء المرتبطين بحساب ولي الأمر.")
+        addText("حالياً هذه شاشة تجريبية.")
+
+        addButton("تسجيل الخروج") {
+            logout()
+        }
+    }
+
+    private fun showStudentDashboard() {
+        setupScreen()
+        addTitle("حساب الطالب")
+        addText("مرحباً بك في حساب الطالب")
+
+        addButton("جدولي الدراسي") {
+            setupScreen()
+            addTitle("الجدول الدراسي")
+            addText("ستظهر هنا الحصص والمواد الدراسية.")
+            addButton("رجوع") {
+                showStudentDashboard()
+            }
+        }
+
+        addButton("درجاتي") {
+            setupScreen()
+            addTitle("الدرجات")
+            addText("ستظهر هنا درجات الطالب.")
+            addButton("رجوع") {
+                showStudentDashboard()
+            }
+        }
+
+        addButton("الواجبات") {
+            setupScreen()
+            addTitle("الواجبات")
+            addText("ستظهر هنا الواجبات المدرسية.")
+            addButton("رجوع") {
+                showStudentDashboard()
+            }
+        }
+
+        addButton("تسجيل الخروج") {
+            logout()
+        }
+    }
+
+    private fun logout() {
+        currentUser = null
+        showLogin()
     }
 }
