@@ -5,8 +5,12 @@ data class Student(
     val studentNumber: String = "",
     val name: String = "",
     val grade: String = "",
+    val classroom: String = "",
+    val subjects: String = "",
     val parentName: String = "",
     val parentPhone: String = "",
     val parentUsername: String = "",
-    val studentUsername: String = ""
+    val parentPassword: String = "",
+    val studentUsername: String = "",
+    val studentPassword: String = ""
 )
