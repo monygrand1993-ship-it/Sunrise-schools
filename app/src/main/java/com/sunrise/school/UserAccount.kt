@@ -18,10 +18,10 @@ object TestAccounts {
 
     val accounts = listOf(
         UserAccount(
-            "admin",
-            "123456",
-            UserRole.ADMIN,
-            "الإدارة"
+            username = "admin",
+            password = "123456",
+            role = UserRole.ADMIN,
+            displayName = "الإدارة"
         )
     )
 
