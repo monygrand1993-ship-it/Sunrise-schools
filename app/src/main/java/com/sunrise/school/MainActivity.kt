@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.content.Context
 import android.graphics.Color
 import android.view.Gravity
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +18,8 @@ data class Teacher(
     val id: String,
     val name: String,
     val subject: String,
+    val grade: String,
+    val classroom: String,
     val username: String,
     val password: String
 )
@@ -35,6 +39,7 @@ data class GradeRecord(
 
 data class HomeworkRecord(
     val grade: String,
+    val classroom: String,
     val subject: String,
     val description: String,
     val date: String
@@ -69,15 +74,17 @@ class MainActivity : Activity() {
         showLogin()
     }
 
+    // ---------------- واجهة التطبيق ----------------
+
     private fun setupScreen(title: String) {
         root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(22, 18, 22, 24)
+        root.setPadding(20, 16, 20, 24)
         root.setBackgroundColor(Color.rgb(245, 248, 252))
 
         val heading = TextView(this)
         heading.text = title
-        heading.textSize = 25f
+        heading.textSize = 24f
         heading.setTextColor(Color.rgb(25, 75, 130))
         heading.gravity = Gravity.CENTER
         heading.setPadding(8, 18, 8, 24)
@@ -93,13 +100,17 @@ class MainActivity : Activity() {
         text.text = value
         text.textSize = 16f
         text.setTextColor(Color.DKGRAY)
-        text.setPadding(10, 12, 10, 12)
+        text.setPadding(10, 10, 10, 10)
         root.addView(text)
     }
 
-    private fun field(hint: String): EditText {
+    private fun field(
+        hint: String,
+        value: String = ""
+    ): EditText {
         val edit = EditText(this)
         edit.hint = hint
+        edit.setText(value)
         edit.textSize = 16f
         root.addView(edit)
         return edit
@@ -121,9 +132,7 @@ class MainActivity : Activity() {
             )
         )
 
-        b.setOnClickListener {
-            action()
-        }
+        b.setOnClickListener { action() }
     }
 
     private fun notifyUser(text: String) {
@@ -134,9 +143,49 @@ class MainActivity : Activity() {
         ).show()
     }
 
+    private fun backButton(action: () -> Unit) {
+        button("رجوع") { action() }
+    }
+
+    private fun confirmDelete(
+        title: String,
+        action: () -> Unit
+    ) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تأكيد الحذف")
+            .setMessage(title)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حذف") { _, _ -> action() }
+            .show()
+    }
+
+    private fun uniqueUsername(
+        username: String,
+        exceptStudentId: String = "",
+        exceptTeacherId: String = ""
+    ): Boolean {
+        val user = username.trim()
+
+        if (user.isBlank() || user == "admin") return false
+
+        val studentUsed = students.any {
+            it.id != exceptStudentId &&
+            (it.parentUsername == user ||
+             it.studentUsername == user)
+        }
+
+        val teacherUsed = teachers.any {
+            it.id != exceptTeacherId &&
+            it.username == user
+        }
+
+        return !studentUsed && !teacherUsed
+    }
+
+    // ---------------- تسجيل الدخول ----------------
+
     private fun showLogin() {
         setupScreen("مدارس صن رايز")
-
         message("مرحباً بك في نظام إدارة المدارس")
 
         val username = field("اسم المستخدم")
@@ -159,7 +208,7 @@ class MainActivity : Activity() {
             }
 
             if (teacher != null) {
-                currentTeacher = teacher.name
+                currentTeacher = teacher.id
                 teacherDashboard()
                 return@button
             }
@@ -185,65 +234,56 @@ class MainActivity : Activity() {
                 return@button
             }
 
-            notifyUser("بيانات الدخول غير صحيحة")
+            notifyUser("اسم المستخدم أو كلمة المرور غير صحيحة")
         }
 
-        message("حساب الإدارة التجريبي:")
+        message("حساب الإدارة التجريبي")
         message("اسم المستخدم: admin")
         message("كلمة المرور: 123456")
     }
 
-    // لوحة الإدارة
+    // ---------------- الإدارة ----------------
 
     private fun adminDashboard() {
         setupScreen("لوحة الإدارة")
 
         message("مرحباً بك في إدارة مدارس صن رايز")
 
-        button("إضافة طالب جديد") {
-            addStudentScreen()
-        }
-
-        button("قائمة الطلاب") {
-            showStudents()
-        }
-
-        button("إضافة معلم جديد") {
-            addTeacherScreen()
-        }
-
-        button("قائمة المعلمين") {
-            showTeachers()
-        }
-
-        button("تسجيل الخروج") {
-            showLogin()
-        }
+        button("إضافة طالب") { studentForm() }
+        button("إدارة الطلاب والبحث") { studentManagement() }
+        button("إضافة معلم") { teacherForm() }
+        button("إدارة المعلمين") { teacherManagement() }
+        button("تقارير المدرسة") { schoolReports() }
+        button("عرض الواجبات") { showAllHomework() }
+        button("تسجيل الخروج") { showLogin() }
     }
 
-    // إضافة الطلاب وربط الحسابات
+    // ---------------- إضافة وتعديل الطلاب ----------------
 
-    private fun addStudentScreen() {
-        setupScreen("إضافة طالب جديد")
+    private fun studentForm(studentId: String = "") {
+        val old = students.find { it.id == studentId }
 
-        val number = field("الرقم الدراسي")
-        val name = field("اسم الطالب")
-        val grade = field("الصف الدراسي")
-        val classroom = field("الفصل")
-        val subjects = field("المواد - افصل بينها بفاصلة")
-        val parentName = field("اسم ولي الأمر")
-        val parentPhone = field("رقم هاتف ولي الأمر")
+        setupScreen(
+            if (old == null) "إضافة طالب جديد" else "تعديل بيانات الطالب"
+        )
+
+        val number = field("الرقم الدراسي", old?.studentNumber ?: "")
+        val name = field("اسم الطالب", old?.name ?: "")
+        val grade = field("الصف الدراسي", old?.grade ?: "")
+        val classroom = field("الفصل", old?.classroom ?: "")
+        val subjects = field("المواد مفصولة بفاصلة", old?.subjects ?: "")
+        val parentName = field("اسم ولي الأمر", old?.parentName ?: "")
+        val parentPhone = field("هاتف ولي الأمر", old?.parentPhone ?: "")
 
         message("بيانات حساب ولي الأمر")
-        val parentUsername = field("اسم مستخدم ولي الأمر")
-        val parentPassword = field("كلمة مرور ولي الأمر")
+        val parentUsername = field("اسم مستخدم ولي الأمر", old?.parentUsername ?: "")
+        val parentPassword = field("كلمة مرور ولي الأمر", old?.parentPassword ?: "")
 
         message("بيانات حساب الطالب")
-        val studentUsername = field("اسم مستخدم الطالب")
-        val studentPassword = field("كلمة مرور الطالب")
+        val studentUsername = field("اسم مستخدم الطالب", old?.studentUsername ?: "")
+        val studentPassword = field("كلمة مرور الطالب", old?.studentPassword ?: "")
 
-        button("حفظ الطالب والحسابات") {
-
+        button("حفظ بيانات الطالب") {
             val required = listOf(
                 number.text.toString(),
                 name.text.toString(),
@@ -262,91 +302,160 @@ class MainActivity : Activity() {
             val pUser = parentUsername.text.toString().trim()
             val sUser = studentUsername.text.toString().trim()
 
-            val duplicate = students.any {
-                it.parentUsername == pUser ||
-                it.studentUsername == sUser ||
-                it.parentUsername == sUser ||
-                it.studentUsername == pUser
-            } || teachers.any {
-                it.username == pUser || it.username == sUser
-            } || pUser == sUser || pUser == "admin" || sUser == "admin"
-
-            if (duplicate) {
-                notifyUser("اسم المستخدم مستخدم مسبقاً")
+            if (pUser == sUser) {
+                notifyUser("يجب أن يختلف حساب ولي الأمر عن حساب الطالب")
                 return@button
             }
 
-            students.add(
-                Student(
-                    id = System.currentTimeMillis().toString(),
-                    studentNumber = number.text.toString().trim(),
-                    name = name.text.toString().trim(),
-                    grade = grade.text.toString().trim(),
-                    classroom = classroom.text.toString().trim(),
-                    subjects = subjects.text.toString().trim(),
-                    parentName = parentName.text.toString().trim(),
-                    parentPhone = parentPhone.text.toString().trim(),
-                    parentUsername = pUser,
-                    parentPassword = parentPassword.text.toString(),
-                    studentUsername = sUser,
-                    studentPassword = studentPassword.text.toString()
-                )
+            if (
+                !uniqueUsername(pUser, studentId) ||
+                !uniqueUsername(sUser, studentId)
+            ) {
+                notifyUser("اسم المستخدم مستخدم مسبقاً أو غير صالح")
+                return@button
+            }
+
+            val duplicateNumber = students.any {
+                it.id != studentId &&
+                it.studentNumber == number.text.toString().trim()
+            }
+
+            if (duplicateNumber) {
+                notifyUser("الرقم الدراسي مسجل لطالب آخر")
+                return@button
+            }
+
+            val newStudent = Student(
+                id = old?.id ?: System.currentTimeMillis().toString(),
+                studentNumber = number.text.toString().trim(),
+                name = name.text.toString().trim(),
+                grade = grade.text.toString().trim(),
+                classroom = classroom.text.toString().trim(),
+                subjects = subjects.text.toString().trim(),
+                parentName = parentName.text.toString().trim(),
+                parentPhone = parentPhone.text.toString().trim(),
+                parentUsername = pUser,
+                parentPassword = parentPassword.text.toString(),
+                studentUsername = sUser,
+                studentPassword = studentPassword.text.toString()
             )
+
+            if (old == null) {
+                students.add(newStudent)
+            } else {
+                val index = students.indexOfFirst { it.id == studentId }
+                if (index >= 0) students[index] = newStudent
+            }
 
             saveData()
-
-            notifyUser("تم حفظ الطالب وإنشاء الحسابين")
+            notifyUser("تم حفظ بيانات الطالب وحساباته")
             adminDashboard()
         }
 
-        button("رجوع") {
-            adminDashboard()
-        }
+        backButton { adminDashboard() }
     }
 
-    private fun showStudents() {
-        setupScreen("قائمة الطلاب")
+    private fun studentManagement() {
+        setupScreen("إدارة الطلاب")
 
-        if (students.isEmpty()) {
-            message("لا يوجد طلاب مسجلون")
+        val search = field("ابحث بالاسم أو الرقم الدراسي")
+        val results = LinearLayout(this)
+        results.orientation = LinearLayout.VERTICAL
+        root.addView(results)
+
+        fun refresh(query: String) {
+            results.removeAllViews()
+
+            val filtered = students.filter {
+                it.name.contains(query, true) ||
+                it.studentNumber.contains(query, true)
+            }
+
+            if (filtered.isEmpty()) {
+                val empty = TextView(this)
+                empty.text = "لا توجد نتائج"
+                empty.textSize = 16f
+                results.addView(empty)
+            }
+
+            filtered.forEach { student ->
+                val card = LinearLayout(this)
+                card.orientation = LinearLayout.VERTICAL
+                card.setPadding(8, 12, 8, 12)
+
+                val info = TextView(this)
+                info.text =
+                    "${student.name}\nالرقم: ${student.studentNumber}\n" +
+                    "الصف: ${student.grade} - ${student.classroom}"
+                info.textSize = 16f
+                card.addView(info)
+
+                val edit = Button(this)
+                edit.text = "تعديل بيانات الطالب"
+                card.addView(edit)
+                edit.setOnClickListener {
+                    studentForm(student.id)
+                }
+
+                val delete = Button(this)
+                delete.text = "حذف الطالب"
+                card.addView(delete)
+                delete.setOnClickListener {
+                    confirmDelete("هل تريد حذف ${student.name}؟") {
+                        students.removeAll { it.id == student.id }
+                        attendance.removeAll { it.studentId == student.id }
+                        grades.removeAll { it.studentId == student.id }
+                        saveData()
+                        studentManagement()
+                    }
+                }
+
+                results.addView(card)
+            }
         }
 
-        students.forEach { student ->
-            message(
-                "اسم الطالب: ${student.name}\n" +
-                "الرقم الدراسي: ${student.studentNumber}\n" +
-                "الصف: ${student.grade}\n" +
-                "الفصل: ${student.classroom}\n" +
-                "المواد: ${student.subjects}\n" +
-                "ولي الأمر: ${student.parentName}\n" +
-                "هاتف ولي الأمر: ${student.parentPhone}\n" +
-                "حساب ولي الأمر: ${student.parentUsername}\n" +
-                "حساب الطالب: ${student.studentUsername}"
-            )
-        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
 
-        button("رجوع") {
-            adminDashboard()
-        }
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                refresh(s?.toString() ?: "")
+            }
+
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        refresh("")
+
+        backButton { adminDashboard() }
     }
 
-    // المعلمون
+    // ---------------- إضافة وتعديل المعلمين ----------------
 
-    private fun addTeacherScreen() {
-        setupScreen("إضافة معلم")
+    private fun teacherForm(teacherId: String = "") {
+        val old = teachers.find { it.id == teacherId }
 
-        val name = field("اسم المعلم")
-        val subject = field("المادة")
-        val username = field("اسم المستخدم")
-        val password = field("كلمة المرور")
+        setupScreen(
+            if (old == null) "إضافة معلم" else "تعديل بيانات المعلم"
+        )
+
+        val name = field("اسم المعلم", old?.name ?: "")
+        val subject = field("المادة", old?.subject ?: "")
+        val grade = field("الصف الذي يدرسه", old?.grade ?: "")
+        val classroom = field("الفصل", old?.classroom ?: "")
+        val username = field("اسم المستخدم", old?.username ?: "")
+        val password = field("كلمة المرور", old?.password ?: "")
 
         button("حفظ المعلم") {
-
             val user = username.text.toString().trim()
 
             if (
                 name.text.isBlank() ||
                 subject.text.isBlank() ||
+                grade.text.isBlank() ||
                 user.isBlank() ||
                 password.text.isBlank()
             ) {
@@ -354,127 +463,182 @@ class MainActivity : Activity() {
                 return@button
             }
 
-            val used = students.any {
-                it.parentUsername == user ||
-                it.studentUsername == user
-            } || teachers.any {
-                it.username == user
-            } || user == "admin"
-
-            if (used) {
-                notifyUser("اسم المستخدم مستخدم مسبقاً")
+            if (!uniqueUsername(user, exceptTeacherId = teacherId)) {
+                notifyUser("اسم المستخدم مستخدم مسبقاً أو غير صالح")
                 return@button
             }
 
-            teachers.add(
-                Teacher(
-                    id = System.currentTimeMillis().toString(),
-                    name = name.text.toString(),
-                    subject = subject.text.toString(),
-                    username = user,
-                    password = password.text.toString()
-                )
+            val newTeacher = Teacher(
+                id = old?.id ?: System.currentTimeMillis().toString(),
+                name = name.text.toString().trim(),
+                subject = subject.text.toString().trim(),
+                grade = grade.text.toString().trim(),
+                classroom = classroom.text.toString().trim(),
+                username = user,
+                password = password.text.toString()
             )
+
+            if (old == null) {
+                teachers.add(newTeacher)
+            } else {
+                val index = teachers.indexOfFirst { it.id == teacherId }
+                if (index >= 0) teachers[index] = newTeacher
+            }
 
             saveData()
-            notifyUser("تمت إضافة المعلم")
+            notifyUser("تم حفظ بيانات المعلم")
             adminDashboard()
         }
 
-        button("رجوع") {
-            adminDashboard()
-        }
+        backButton { adminDashboard() }
     }
 
-    private fun showTeachers() {
-        setupScreen("قائمة المعلمين")
+    private fun teacherManagement() {
+        setupScreen("إدارة المعلمين")
 
-        if (teachers.isEmpty()) {
-            message("لا يوجد معلمون")
+        if (teachers.isEmpty()) message("لا يوجد معلمون")
+
+        teachers.forEach { teacher ->
+            message(
+                "الاسم: ${teacher.name}\nالمادة: ${teacher.subject}\n" +
+                "الصف: ${teacher.grade}\nالفصل: ${teacher.classroom}\n" +
+                "المستخدم: ${teacher.username}"
+            )
+
+            button("تعديل ${teacher.name}") {
+                teacherForm(teacher.id)
+            }
+
+            button("حذف ${teacher.name}") {
+                confirmDelete("هل تريد حذف المعلم ${teacher.name}؟") {
+                    teachers.removeAll { it.id == teacher.id }
+                    saveData()
+                    teacherManagement()
+                }
+            }
         }
 
-        teachers.forEach {
+        backButton { adminDashboard() }
+    }
+
+    // ---------------- تقارير الإدارة ----------------
+
+    private fun schoolReports() {
+        setupScreen("تقارير المدرسة")
+
+        message("إجمالي الطلاب: ${students.size}")
+        message("إجمالي المعلمين: ${teachers.size}")
+        message("سجلات الحضور: ${attendance.size}")
+        message("الدرجات المسجلة: ${grades.size}")
+        message("الواجبات المنشورة: ${homework.size}")
+
+        message("ملخص حضور اليوم: $today")
+
+        val todayRecords = attendance.filter { it.date == today }
+        message("الحاضرون: ${todayRecords.count { it.status == "حاضر" }}")
+        message("الغائبون: ${todayRecords.count { it.status == "غائب" }}")
+
+        message("تفاصيل الطلاب")
+
+        students.forEach { student ->
+            val records = attendance.filter {
+                it.studentId == student.id
+            }
+
+            val present = records.count { it.status == "حاضر" }
+            val absent = records.count { it.status == "غائب" }
+
             message(
-                "المعلم: ${it.name}\n" +
-                "المادة: ${it.subject}\n" +
-                "اسم المستخدم: ${it.username}"
+                "${student.name} - ${student.grade}\n" +
+                "أيام الحضور المسجلة: $present\n" +
+                "أيام الغياب المسجلة: $absent"
             )
         }
 
-        button("رجوع") {
-            adminDashboard()
-        }
+        backButton { adminDashboard() }
     }
 
-    // لوحة المعلم
+    // ---------------- لوحة المعلم ----------------
 
     private fun teacherDashboard() {
+        val teacher = teachers.find { it.id == currentTeacher }
+
+        if (teacher == null) {
+            showLogin()
+            return
+        }
+
         setupScreen("لوحة المعلم")
+        message("مرحباً أستاذ ${teacher.name}")
+        message("المادة: ${teacher.subject}")
+        message("الصف: ${teacher.grade} - ${teacher.classroom}")
 
-        message("مرحباً أستاذ $currentTeacher")
-
-        button("عرض الطلاب") {
-            teacherStudents()
+        button("عرض طلاب فصلي") {
+            teacherStudents(teacher)
         }
 
         button("تسجيل الحضور والغياب") {
-            attendanceScreen()
+            attendanceScreen(teacher)
         }
 
         button("إدخال درجات الطلاب") {
-            gradesScreen()
+            gradesScreen(teacher)
         }
 
-        button("إضافة واجب") {
-            homeworkScreen()
+        button("إضافة واجب للفصل") {
+            homeworkScreen(teacher)
         }
 
-        button("عرض الواجبات") {
-            showHomework()
+        button("عرض واجبات الفصل") {
+            showTeacherHomework(teacher)
+        }
+
+        button("تقرير الفصل") {
+            teacherReport(teacher)
         }
 
         button("تسجيل الخروج") {
+            currentTeacher = ""
             showLogin()
         }
     }
 
-    private fun teacherStudents() {
-        setupScreen("طلاب المدرسة")
-
-        if (students.isEmpty()) {
-            message("لا يوجد طلاب")
+    private fun assignedStudents(teacher: Teacher): List<Student> {
+        return students.filter {
+            it.grade.equals(teacher.grade, true) &&
+            it.classroom.equals(teacher.classroom, true)
         }
+    }
 
-        students.forEach {
+    private fun teacherStudents(teacher: Teacher) {
+        setupScreen("طلاب الفصل")
+
+        val list = assignedStudents(teacher)
+
+        if (list.isEmpty()) message("لا يوجد طلاب في هذا الصف والفصل")
+
+        list.forEach {
             message(
-                "${it.name}\n" +
-                "الصف: ${it.grade}\n" +
-                "الفصل: ${it.classroom}\n" +
+                "${it.name}\nالرقم الدراسي: ${it.studentNumber}\n" +
                 "المواد: ${it.subjects}"
             )
         }
 
-        button("رجوع") {
-            teacherDashboard()
-        }
+        backButton { teacherDashboard() }
     }
 
-    // الحضور والغياب
+    // ---------------- الحضور ----------------
 
-    private fun attendanceScreen() {
+    private fun attendanceScreen(teacher: Teacher) {
         setupScreen("تسجيل الحضور والغياب")
-
         message("التاريخ: $today")
 
-        if (students.isEmpty()) {
-            message("لا يوجد طلاب")
-        }
+        val list = assignedStudents(teacher)
 
-        students.forEach { student ->
+        if (list.isEmpty()) message("لا يوجد طلاب في فصل المعلم")
 
-            message(
-                "${student.name} - ${student.grade} - ${student.classroom}"
-            )
+        list.forEach { student ->
+            message("${student.name} - ${student.studentNumber}")
 
             val choices = RadioGroup(this)
             choices.orientation = RadioGroup.HORIZONTAL
@@ -489,21 +653,16 @@ class MainActivity : Activity() {
 
             choices.addView(present)
             choices.addView(absent)
-
-            val previous = attendance.find {
-                it.studentId == student.id &&
-                it.date == today
-            }
-
-            if (previous?.status == "حاضر") {
-                present.isChecked = true
-            } else if (previous?.status == "غائب") {
-                absent.isChecked = true
-            }
-
             root.addView(choices)
 
-            button("حفظ حضور ${student.name}") {
+            val old = attendance.find {
+                it.studentId == student.id && it.date == today
+            }
+
+            if (old?.status == "حاضر") present.isChecked = true
+            if (old?.status == "غائب") absent.isChecked = true
+
+            button("حفظ ${student.name}") {
                 val status = when (choices.checkedRadioButtonId) {
                     1 -> "حاضر"
                     2 -> "غائب"
@@ -511,21 +670,16 @@ class MainActivity : Activity() {
                 }
 
                 if (status.isBlank()) {
-                    notifyUser("اختر حاضر أو غائب")
+                    notifyUser("اختر حالة الحضور أولاً")
                     return@button
                 }
 
                 attendance.removeAll {
-                    it.studentId == student.id &&
-                    it.date == today
+                    it.studentId == student.id && it.date == today
                 }
 
                 attendance.add(
-                    AttendanceRecord(
-                        student.id,
-                        today,
-                        status
-                    )
+                    AttendanceRecord(student.id, today, status)
                 )
 
                 saveData()
@@ -533,44 +687,44 @@ class MainActivity : Activity() {
             }
         }
 
-        button("رجوع") {
-            teacherDashboard()
-        }
+        backButton { teacherDashboard() }
     }
 
-    // الدرجات
+    // ---------------- الدرجات ----------------
 
-    private fun gradesScreen() {
+    private fun gradesScreen(teacher: Teacher) {
         setupScreen("إدخال الدرجات")
 
-        if (students.isEmpty()) {
-            message("لا يوجد طلاب")
-        }
+        val list = assignedStudents(teacher)
 
-        students.forEach { student ->
+        if (list.isEmpty()) message("لا يوجد طلاب في الفصل")
 
-            message(
-                "${student.name} - ${student.grade}"
-            )
+        list.forEach { student ->
+            message("${student.name} - ${student.studentNumber}")
 
-            val subject = field("اسم المادة")
-            val grade = field("الدرجة")
+            val subject = field("المادة", teacher.subject)
+            val mark = field("الدرجة")
 
             button("حفظ درجة ${student.name}") {
+                val subjectName = subject.text.toString().trim()
+                val value = mark.text.toString().trim()
 
-                if (
-                    subject.text.isBlank() ||
-                    grade.text.isBlank()
-                ) {
+                if (subjectName.isBlank() || value.isBlank()) {
                     notifyUser("أدخل المادة والدرجة")
+                    return@button
+                }
+
+                val numeric = value.toDoubleOrNull()
+                if (numeric == null || numeric < 0 || numeric > 100) {
+                    notifyUser("أدخل درجة رقمية من 0 إلى 100")
                     return@button
                 }
 
                 grades.add(
                     GradeRecord(
                         student.id,
-                        subject.text.toString().trim(),
-                        grade.text.toString().trim(),
+                        subjectName,
+                        value,
                         today
                     )
                 )
@@ -580,34 +734,33 @@ class MainActivity : Activity() {
             }
         }
 
-        button("رجوع") {
-            teacherDashboard()
-        }
+        backButton { teacherDashboard() }
     }
 
-    // الواجبات
+    // ---------------- الواجبات ----------------
 
-    private fun homeworkScreen() {
+    private fun homeworkScreen(teacher: Teacher) {
         setupScreen("إضافة واجب")
 
-        val grade = field("الصف الدراسي")
-        val subject = field("المادة")
+        message("الصف: ${teacher.grade}")
+        message("الفصل: ${teacher.classroom}")
+
+        val subject = field("المادة", teacher.subject)
         val description = field("تفاصيل الواجب")
 
-        button("حفظ الواجب") {
-
+        button("نشر الواجب") {
             if (
-                grade.text.isBlank() ||
                 subject.text.isBlank() ||
                 description.text.isBlank()
             ) {
-                notifyUser("أكمل بيانات الواجب")
+                notifyUser("أدخل المادة وتفاصيل الواجب")
                 return@button
             }
 
             homework.add(
                 HomeworkRecord(
-                    grade.text.toString().trim(),
+                    teacher.grade,
+                    teacher.classroom,
                     subject.text.toString().trim(),
                     description.text.toString().trim(),
                     today
@@ -615,61 +768,82 @@ class MainActivity : Activity() {
             )
 
             saveData()
-            notifyUser("تم حفظ الواجب")
+            notifyUser("تم نشر الواجب للفصل")
             teacherDashboard()
         }
 
-        button("رجوع") {
-            teacherDashboard()
-        }
+        backButton { teacherDashboard() }
     }
 
-    private fun showHomework() {
-        setupScreen("الواجبات")
+    private fun showTeacherHomework(teacher: Teacher) {
+        setupScreen("واجبات الفصل")
 
-        if (homework.isEmpty()) {
-            message("لا توجد واجبات")
+        val list = homework.filter {
+            it.grade == teacher.grade &&
+            it.classroom == teacher.classroom
         }
 
-        homework.forEach {
+        if (list.isEmpty()) message("لا توجد واجبات")
+
+        list.forEach {
             message(
-                "الصف: ${it.grade}\n" +
                 "المادة: ${it.subject}\n" +
                 "الواجب: ${it.description}\n" +
                 "التاريخ: ${it.date}"
             )
         }
 
-        button("رجوع") {
-            teacherDashboard()
-        }
+        backButton { teacherDashboard() }
     }
 
-    // حساب ولي الأمر
+    private fun teacherReport(teacher: Teacher) {
+        setupScreen("تقرير الفصل")
+
+        val list = assignedStudents(teacher)
+        message("عدد الطلاب: ${list.size}")
+
+        list.forEach { student ->
+            val records = attendance.filter {
+                it.studentId == student.id
+            }
+
+            val present = records.count { it.status == "حاضر" }
+            val absent = records.count { it.status == "غائب" }
+
+            message(
+                "${student.name}\nالحضور: $present\nالغياب: $absent"
+            )
+
+            grades.filter { it.studentId == student.id }.forEach {
+                message("المادة: ${it.subject} - الدرجة: ${it.grade}")
+            }
+        }
+
+        backButton { teacherDashboard() }
+    }
+
+    // ---------------- ولي الأمر ----------------
 
     private fun parentDashboard(username: String) {
         setupScreen("حساب ولي الأمر")
+        message("مرحباً بك في حساب ولي الأمر")
 
         val children = students.filter {
             it.parentUsername == username
         }
 
-        message("مرحباً بك في حساب ولي الأمر")
-
         if (children.isEmpty()) {
             message("لا يوجد طالب مرتبط بهذا الحساب")
         }
 
-        children.forEach { student ->
-            showStudentInformation(student)
+        children.forEach {
+            showStudentInformation(it)
         }
 
-        button("تسجيل الخروج") {
-            showLogin()
-        }
+        button("تسجيل الخروج") { showLogin() }
     }
 
-    // حساب الطالب
+    // ---------------- الطالب ----------------
 
     private fun studentDashboard() {
         setupScreen("حساب الطالب")
@@ -690,10 +864,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // معلومات الطالب المشتركة بين الحسابين
+    // ---------------- بيانات الطالب ----------------
 
     private fun showStudentInformation(student: Student) {
-
         message(
             "بيانات الطالب\n" +
             "الاسم: ${student.name}\n" +
@@ -708,12 +881,12 @@ class MainActivity : Activity() {
 
         val records = attendance.filter {
             it.studentId == student.id
-        }
+        }.sortedByDescending { it.date }
 
         if (records.isEmpty()) {
             message("لا توجد سجلات حضور")
         } else {
-            records.sortedByDescending { it.date }.forEach {
+            records.forEach {
                 message("${it.date}: ${it.status}")
             }
         }
@@ -722,12 +895,12 @@ class MainActivity : Activity() {
 
         val studentGrades = grades.filter {
             it.studentId == student.id
-        }
+        }.sortedByDescending { it.date }
 
         if (studentGrades.isEmpty()) {
             message("لا توجد درجات مسجلة")
         } else {
-            studentGrades.sortedByDescending { it.date }.forEach {
+            studentGrades.forEach {
                 message(
                     "المادة: ${it.subject}\n" +
                     "الدرجة: ${it.grade}\n" +
@@ -739,11 +912,12 @@ class MainActivity : Activity() {
         message("الواجبات")
 
         val studentHomework = homework.filter {
-            it.grade == student.grade
+            it.grade == student.grade &&
+            (it.classroom.isBlank() || it.classroom == student.classroom)
         }
 
         if (studentHomework.isEmpty()) {
-            message("لا توجد واجبات لهذا الصف")
+            message("لا توجد واجبات لهذا الفصل")
         } else {
             studentHomework.forEach {
                 message(
@@ -755,15 +929,29 @@ class MainActivity : Activity() {
         }
     }
 
-    // حفظ جميع البيانات محلياً
+    private fun showAllHomework() {
+        setupScreen("جميع الواجبات")
+
+        if (homework.isEmpty()) message("لا توجد واجبات")
+
+        homework.forEach {
+            message(
+                "الصف: ${it.grade}\nالفصل: ${it.classroom}\n" +
+                "المادة: ${it.subject}\nالواجب: ${it.description}\n" +
+                "التاريخ: ${it.date}"
+            )
+        }
+
+        backButton { adminDashboard() }
+    }
+
+    // ---------------- حفظ البيانات ----------------
 
     private fun saveData() {
-
         val studentArray = JSONArray()
 
         students.forEach {
             val obj = JSONObject()
-
             obj.put("id", it.id)
             obj.put("number", it.studentNumber)
             obj.put("name", it.name)
@@ -776,7 +964,6 @@ class MainActivity : Activity() {
             obj.put("parentPassword", it.parentPassword)
             obj.put("studentUsername", it.studentUsername)
             obj.put("studentPassword", it.studentPassword)
-
             studentArray.put(obj)
         }
 
@@ -784,13 +971,13 @@ class MainActivity : Activity() {
 
         teachers.forEach {
             val obj = JSONObject()
-
             obj.put("id", it.id)
             obj.put("name", it.name)
             obj.put("subject", it.subject)
+            obj.put("grade", it.grade)
+            obj.put("classroom", it.classroom)
             obj.put("username", it.username)
             obj.put("password", it.password)
-
             teacherArray.put(obj)
         }
 
@@ -798,11 +985,9 @@ class MainActivity : Activity() {
 
         attendance.forEach {
             val obj = JSONObject()
-
             obj.put("studentId", it.studentId)
             obj.put("date", it.date)
             obj.put("status", it.status)
-
             attendanceArray.put(obj)
         }
 
@@ -810,12 +995,10 @@ class MainActivity : Activity() {
 
         grades.forEach {
             val obj = JSONObject()
-
             obj.put("studentId", it.studentId)
             obj.put("subject", it.subject)
             obj.put("grade", it.grade)
             obj.put("date", it.date)
-
             gradeArray.put(obj)
         }
 
@@ -823,12 +1006,11 @@ class MainActivity : Activity() {
 
         homework.forEach {
             val obj = JSONObject()
-
             obj.put("grade", it.grade)
+            obj.put("classroom", it.classroom)
             obj.put("subject", it.subject)
             obj.put("description", it.description)
             obj.put("date", it.date)
-
             homeworkArray.put(obj)
         }
 
@@ -841,7 +1023,7 @@ class MainActivity : Activity() {
             .apply()
     }
 
-    // استعادة البيانات عند فتح التطبيق
+    // ---------------- استعادة البيانات ----------------
 
     private fun loadData() {
         try {
@@ -879,11 +1061,13 @@ class MainActivity : Activity() {
 
                 teachers.add(
                     Teacher(
-                        obj.optString("id"),
-                        obj.optString("name"),
-                        obj.optString("subject"),
-                        obj.optString("username"),
-                        obj.optString("password")
+                        id = obj.optString("id"),
+                        name = obj.optString("name"),
+                        subject = obj.optString("subject"),
+                        grade = obj.optString("grade"),
+                        classroom = obj.optString("classroom"),
+                        username = obj.optString("username"),
+                        password = obj.optString("password")
                     )
                 )
             }
@@ -931,6 +1115,7 @@ class MainActivity : Activity() {
                 homework.add(
                     HomeworkRecord(
                         obj.optString("grade"),
+                        obj.optString("classroom"),
                         obj.optString("subject"),
                         obj.optString("description"),
                         obj.optString("date")
@@ -939,7 +1124,11 @@ class MainActivity : Activity() {
             }
 
         } catch (e: Exception) {
-            notifyUser("تعذر قراءة بعض البيانات المحفوظة")
+            students.clear()
+            teachers.clear()
+            attendance.clear()
+            grades.clear()
+            homework.clear()
         }
     }
 }
