@@ -12,7 +12,7 @@ class MainActivity : Activity() {
 
     private val navy = Color.rgb(20, 48, 83)
     private val gold = Color.rgb(211, 158, 59)
-    private val background = Color.rgb(246, 248, 251)
+    private val pageBackgroundColor = Color.rgb(246, 248, 251)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,7 +24,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 35, 28, 35)
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackgroundColor)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
@@ -111,7 +111,6 @@ class MainActivity : Activity() {
         root.addView(subtitle)
         root.addView(welcome)
         root.addView(description)
-
         root.addView(username, fieldParams())
         root.addView(password, fieldParams())
         root.addView(showPassword)
@@ -161,7 +160,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(22, 35, 22, 22)
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackgroundColor)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
