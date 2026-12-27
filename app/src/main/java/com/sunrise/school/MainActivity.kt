@@ -1,245 +1,224 @@
 package com.sunrise.school
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
-import android.graphics.Color
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
-import android.widget.*
-
-data class Student(
-    var number: String,
-    var name: String,
-    var grade: String,
-    var parent: String,
-    var phone: String
-)
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private val navy = Color.rgb(20, 48, 83)
-    private val gold = Color.rgb(211, 158, 59)
-    private val bg = Color.rgb(246, 248, 251)
-
     private val students = mutableListOf<Student>()
+    private lateinit var root: LinearLayout
+
+    private val blue = 0xFF1565C0.toInt()
+    private val darkBlue = 0xFF0D47A1.toInt()
+    private val white = 0xFFFFFFFF.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showLogin()
     }
 
-    private fun makeRoot(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun setupScreen(): LinearLayout {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 25, 22, 25)
-            setBackgroundColor(bg)
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(0xFFF5F7FA.toInt())
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
+
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        setContentView(scroll)
+        return root
     }
 
-    private fun label(textValue: String, size: Float = 20f): TextView {
-        return TextView(this).apply {
-            text = textValue
-            textSize = size
-            setTextColor(navy)
+    private fun addTitle(text: String) {
+        val title = TextView(this).apply {
+            this.text = text
+            textSize = 25f
+            setTextColor(darkBlue)
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 12)
+            setPadding(8, 24, 8, 24)
         }
+        root.addView(title)
     }
 
-    private fun field(hintText: String): EditText {
-        return EditText(this).apply {
-            hint = hintText
+    private fun addButton(text: String, action: () -> Unit) {
+        val button = Button(this).apply {
+            this.text = text
             textSize = 16f
-            setSingleLine(true)
-            setPadding(15, 10, 15, 10)
-            setBackgroundColor(Color.WHITE)
+            setTextColor(white)
+            setBackgroundColor(blue)
+            setOnClickListener { action() }
         }
-    }
 
-    private fun button(textValue: String, color: Int = navy): Button {
-        return Button(this).apply {
-            text = textValue
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            backgroundTintList =
-                android.content.res.ColorStateList.valueOf(color)
-        }
-    }
-
-    private fun addButton(root: LinearLayout, btn: Button) {
-        root.addView(
-            btn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 55
-            ).apply { bottomMargin = 10 }
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
         )
+        params.setMargins(0, 8, 0, 8)
+        root.addView(button, params)
+    }
+
+    private fun addText(text: String, size: Float = 16f) {
+        val view = TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(0xFF222222.toInt())
+            setPadding(8, 10, 8, 10)
+        }
+        root.addView(view)
     }
 
     private fun showLogin() {
-        val root = makeRoot()
-        root.gravity = Gravity.CENTER
+        setupScreen()
+        addTitle("مدارس صن رايز")
+        addText("مرحباً بك في نظام إدارة المدارس")
 
-        root.addView(label("SUNRISE SCHOOLS", 28f))
-        root.addView(label("مدارس صن رايز", 22f))
-        root.addView(label("تسجيل الدخول", 25f))
-
-        val username = field("اسم المستخدم")
-        val password = field("كلمة المرور")
-        password.inputType = 129
-
+        val username = EditText(this).apply {
+            hint = "اسم المستخدم"
+            textSize = 16f
+        }
         root.addView(username)
+
+        val password = EditText(this).apply {
+            hint = "كلمة المرور"
+            textSize = 16f
+            inputType = 129
+        }
         root.addView(password)
 
-        val login = button("دخول")
-        addButton(root, login)
-
-        login.setOnClickListener {
-            if (username.text.toString().trim() == "admin" &&
-                password.text.toString() == "123456") {
+        addButton("تسجيل الدخول") {
+            if (
+                username.text.toString().trim() == "admin" &&
+                password.text.toString() == "123456"
+            ) {
                 showDashboard()
             } else {
                 Toast.makeText(
-                    this, "بيانات الدخول غير صحيحة",
-                    Toast.LENGTH_SHORT
+                    this,
+                    "اسم المستخدم أو كلمة المرور غير صحيحة",
+                    Toast.LENGTH_LONG
                 ).show()
             }
         }
-
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
     }
 
     private fun showDashboard() {
-        val root = makeRoot()
+        setupScreen()
+        addTitle("لوحة الإدارة")
+        addText("مرحباً بك في نظام مدارس صن رايز")
 
-        root.addView(label("لوحة تحكم الإدارة", 26f))
-
-        val sections = listOf(
-            "إدارة الطلاب",
-            "إدارة المعلمين",
-            "إدارة الموظفين",
-            "الفصول الدراسية",
-            "الحضور والغياب",
-            "الدرجات والنتائج",
-            "الامتحانات",
-            "الواجبات",
-            "الرسوم والمصروفات",
-            "الإعلانات",
-            "التقارير"
-        )
-
-        for (section in sections) {
-            val btn = button(section)
-            addButton(root, btn)
-
-            btn.setOnClickListener {
-                if (section == "إدارة الطلاب") {
-                    showStudents()
-                } else {
-                    Toast.makeText(
-                        this, "سيتم تجهيز القسم لاحقاً",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
+        addButton("إدارة الطلاب") {
+            showStudents()
         }
 
-        val logout = button("تسجيل الخروج", gold)
-        addButton(root, logout)
-        logout.setOnClickListener { showLogin() }
+        addButton("إضافة طالب") {
+            showStudentForm()
+        }
 
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+        addButton("تسجيل الخروج") {
+            showLogin()
+        }
     }
 
     private fun showStudents() {
-        val root = makeRoot()
+        setupScreen()
+        addTitle("إدارة الطلاب")
 
-        root.addView(label("إدارة الطلاب", 25f))
+        addButton("إضافة طالب جديد") {
+            showStudentForm()
+        }
 
-        val search = field("ابحث باسم الطالب أو رقمه")
+        val search = EditText(this).apply {
+            hint = "ابحث باسم الطالب أو رقمه"
+            textSize = 16f
+        }
         root.addView(search)
 
-        val add = button("إضافة طالب جديد", gold)
-        addButton(root, add)
-
-        val list = LinearLayout(this).apply {
+        val results = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+        root.addView(results)
 
-        root.addView(list)
+        fun refresh(query: String = "") {
+            results.removeAllViews()
 
-        fun refresh() {
-            list.removeAllViews()
-
-            val query = search.text.toString().trim()
-
-            students.filter {
-                it.name.contains(query, true) ||
-                it.number.contains(query, true)
-            }.forEach { student ->
-
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(12, 10, 12, 10)
-                    setBackgroundColor(Color.WHITE)
-                }
-
-                card.addView(label(student.name, 19f))
-                card.addView(label("رقم الطالب: ${student.number}", 14f))
-                card.addView(label("الصف: ${student.grade}", 14f))
-                card.addView(label("ولي الأمر: ${student.parent}", 14f))
-                card.addView(label("الهاتف: ${student.phone}", 14f))
-
-                val edit = button("تعديل البيانات", navy)
-                val delete = button("حذف الطالب", Color.RED)
-
-                addButton(card, edit)
-                addButton(card, delete)
-
-                edit.setOnClickListener {
-                    showStudentForm(student)
-                }
-
-                delete.setOnClickListener {
-                    students.remove(student)
-                    refresh()
-                    Toast.makeText(
-                        this, "تم حذف الطالب",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-
-                list.addView(
-                    card,
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = 15 }
-                )
+            val filtered = students.filter {
+                it.name.contains(query, ignoreCase = true) ||
+                it.studentNumber.contains(query, ignoreCase = true)
             }
-        }
 
-        add.setOnClickListener {
-            showStudentForm(null)
+            if (filtered.isEmpty()) {
+                val empty = TextView(this).apply {
+                    text = "لا توجد نتائج"
+                    textSize = 17f
+                    setPadding(8, 20, 8, 20)
+                }
+                results.addView(empty)
+            }
+
+            filtered.forEach { student ->
+                val item = TextView(this).apply {
+                    text = """
+                        اسم الطالب: ${student.name}
+                        الرقم: ${student.studentNumber}
+                        الصف: ${student.grade}
+                        ولي الأمر: ${student.parentName}
+                        الهاتف: ${student.parentPhone}
+                    """.trimIndent()
+                    textSize = 16f
+                    setTextColor(0xFF222222.toInt())
+                    setPadding(12, 18, 12, 18)
+                    setBackgroundColor(white)
+                }
+
+                results.addView(item)
+
+                val editButton = Button(this).apply {
+                    text = "تعديل بيانات الطالب"
+                    setOnClickListener {
+                        showStudentForm(student)
+                    }
+                }
+                results.addView(editButton)
+
+                val deleteButton = Button(this).apply {
+                    text = "حذف الطالب"
+                    setOnClickListener {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("حذف الطالب")
+                            .setMessage("هل تريد حذف ${student.name}؟")
+                            .setPositiveButton("حذف") { _, _ ->
+                                students.remove(student)
+                                refresh(search.text.toString())
+                            }
+                            .setNegativeButton("إلغاء", null)
+                            .show()
+                    }
+                }
+                results.addView(deleteButton)
+            }
         }
 
         search.addTextChangedListener(
             object : android.text.TextWatcher {
                 override fun beforeTextChanged(
-                    s: CharSequence?, start: Int,
-                    count: Int, after: Int
+                    s: CharSequence?, start: Int, count: Int, after: Int
                 ) {}
 
                 override fun onTextChanged(
-                    s: CharSequence?, start: Int,
-                    before: Int, count: Int
+                    s: CharSequence?, start: Int, before: Int, count: Int
                 ) {
-                    refresh()
+                    refresh(s.toString())
                 }
 
                 override fun afterTextChanged(
@@ -248,101 +227,75 @@ class MainActivity : Activity() {
             }
         )
 
-        val back = button("العودة للوحة الإدارة")
-        addButton(root, back)
-        back.setOnClickListener { showDashboard() }
-
         refresh()
 
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+        addButton("العودة إلى لوحة الإدارة") {
+            showDashboard()
+        }
     }
 
-    private fun showStudentForm(student: Student?) {
-        val root = makeRoot()
+    private fun showStudentForm(student: Student? = null) {
+        setupScreen()
+        addTitle(if (student == null) "إضافة طالب" else "تعديل بيانات الطالب")
 
-        root.addView(
-            label(
-                if (student == null) "إضافة طالب جديد"
-                else "تعديل بيانات الطالب", 24f
+        val number = createField("رقم الطالب", student?.studentNumber ?: "")
+        val name = createField("اسم الطالب", student?.name ?: "")
+        val grade = createField("الصف الدراسي", student?.grade ?: "")
+        val parent = createField("اسم ولي الأمر", student?.parentName ?: "")
+        val phone = createField("رقم هاتف ولي الأمر", student?.parentPhone ?: "")
+
+        addButton("حفظ البيانات") {
+            val studentName = name.text.toString().trim()
+            val studentNumber = number.text.toString().trim()
+
+            if (studentName.isEmpty() || studentNumber.isEmpty()) {
+                Toast.makeText(
+                    this,
+                    "يرجى إدخال اسم الطالب ورقمه",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@addButton
+            }
+
+            val updatedStudent = Student(
+                id = student?.id ?: System.currentTimeMillis().toString(),
+                studentNumber = studentNumber,
+                name = studentName,
+                grade = grade.text.toString().trim(),
+                parentName = parent.text.toString().trim(),
+                parentPhone = phone.text.toString().trim()
             )
-        )
-
-        val number = field("رقم الطالب")
-        val name = field("اسم الطالب الكامل")
-        val grade = field("الصف الدراسي")
-        val parent = field("اسم ولي الأمر")
-        val phone = field("رقم هاتف ولي الأمر")
-
-        number.setText(student?.number ?: "")
-        name.setText(student?.name ?: "")
-        grade.setText(student?.grade ?: "")
-        parent.setText(student?.parent ?: "")
-        phone.setText(student?.phone ?: "")
-
-        root.addView(number)
-        root.addView(name)
-        root.addView(grade)
-        root.addView(parent)
-        root.addView(phone)
-
-        val save = button("حفظ البيانات", gold)
-        addButton(root, save)
-
-        val cancel = button("إلغاء")
-        addButton(root, cancel)
-
-        save.setOnClickListener {
-            val n = number.text.toString().trim()
-            val nm = name.text.toString().trim()
-            val g = grade.text.toString().trim()
-            val p = parent.text.toString().trim()
-            val ph = phone.text.toString().trim()
-
-            if (n.isEmpty() || nm.isEmpty() ||
-                g.isEmpty() || p.isEmpty() || ph.isEmpty()) {
-                Toast.makeText(
-                    this, "يرجى إكمال جميع البيانات",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@setOnClickListener
-            }
-
-            val duplicate = students.any {
-                it.number == n && it !== student
-            }
-
-            if (duplicate) {
-                Toast.makeText(
-                    this, "رقم الطالب مستخدم مسبقاً",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@setOnClickListener
-            }
 
             if (student == null) {
-                students.add(Student(n, nm, g, p, ph))
+                students.add(updatedStudent)
             } else {
-                student.number = n
-                student.name = nm
-                student.grade = g
-                student.parent = p
-                student.phone = ph
+                val index = students.indexOf(student)
+                if (index >= 0) {
+                    students[index] = updatedStudent
+                }
             }
 
             Toast.makeText(
-                this, "تم حفظ بيانات الطالب",
+                this,
+                "تم حفظ بيانات الطالب",
                 Toast.LENGTH_SHORT
             ).show()
 
             showStudents()
         }
 
-        cancel.setOnClickListener { showStudents() }
+        addButton("إلغاء والعودة") {
+            showStudents()
+        }
+    }
 
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
+    private fun createField(label: String, value: String): EditText {
+        val field = EditText(this).apply {
+            hint = label
+            textSize = 16f
+            setText(value)
+        }
+        root.addView(field)
+        return field
     }
 }
