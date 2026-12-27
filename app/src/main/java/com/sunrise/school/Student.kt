@@ -6,5 +6,7 @@ data class Student(
     val name: String = "",
     val grade: String = "",
     val parentName: String = "",
-    val parentPhone: String = ""
+    val parentPhone: String = "",
+    val parentUsername: String = "",
+    val studentUsername: String = ""
 )
