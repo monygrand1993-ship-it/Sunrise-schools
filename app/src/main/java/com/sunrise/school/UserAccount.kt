@@ -17,13 +17,18 @@ data class UserAccount(
 object TestAccounts {
 
     val accounts = listOf(
-        UserAccount("admin", "123456", UserRole.ADMIN, "الإدارة"),
-        UserAccount("teacher", "123456", UserRole.TEACHER, "المعلم"),
-        UserAccount("parent", "123456", UserRole.PARENT, "ولي الأمر"),
-        UserAccount("student", "123456", UserRole.STUDENT, "الطالب")
+        UserAccount(
+            "admin",
+            "123456",
+            UserRole.ADMIN,
+            "الإدارة"
+        )
     )
 
-    fun login(username: String, password: String): UserAccount? {
+    fun login(
+        username: String,
+        password: String
+    ): UserAccount? {
         return accounts.find {
             it.username == username.trim() &&
             it.password == password
