@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         val username = EditText(this).apply {
             hint = "اسم المستخدم"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             setPadding(16, 14, 16, 14)
             textDirection = View.TEXT_DIRECTION_RTL
             setBackgroundColor(Color.WHITE)
@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         val password = EditText(this).apply {
             hint = "كلمة المرور"
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             inputType = 129
             setPadding(16, 14, 16, 14)
             textDirection = View.TEXT_DIRECTION_RTL
@@ -82,15 +82,12 @@ class MainActivity : Activity() {
         val showPassword = CheckBox(this).apply {
             text = "إظهار كلمة المرور"
             setTextColor(navy)
-            buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+            buttonTintList =
+                android.content.res.ColorStateList.valueOf(gold)
         }
 
         showPassword.setOnCheckedChangeListener { _, checked ->
-            password.inputType = if (checked) {
-                1
-            } else {
-                129
-            }
+            password.inputType = if (checked) 1 else 129
             password.setSelection(password.text.length)
         }
 
@@ -98,9 +95,8 @@ class MainActivity : Activity() {
             text = "تسجيل الدخول"
             textSize = 17f
             setTextColor(Color.WHITE)
-            setBackgroundTintList(
+            backgroundTintList =
                 android.content.res.ColorStateList.valueOf(navy)
-            )
         }
 
         val footer = TextView(this).apply {
@@ -120,11 +116,15 @@ class MainActivity : Activity() {
         root.addView(password, fieldParams())
         root.addView(showPassword)
 
-        root.addView(login, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 55
-        ).apply {
-            topMargin = 24
-        })
+        root.addView(
+            login,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                55
+            ).apply {
+                topMargin = 24
+            }
+        )
 
         root.addView(footer)
 
@@ -143,12 +143,15 @@ class MainActivity : Activity() {
             }
         }
 
-        setContentView(root)
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        setContentView(scroll)
     }
 
     private fun fieldParams(): LinearLayout.LayoutParams {
         return LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 55
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            55
         ).apply {
             bottomMargin = 14
         }
@@ -193,16 +196,19 @@ class MainActivity : Activity() {
                 text = section
                 textSize = 16f
                 setTextColor(navy)
-                setBackgroundTintList(
+                backgroundTintList =
                     android.content.res.ColorStateList.valueOf(Color.WHITE)
-                )
             }
 
-            root.addView(button, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 55
-            ).apply {
-                bottomMargin = 9
-            })
+            root.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    55
+                ).apply {
+                    bottomMargin = 9
+                }
+            )
 
             button.setOnClickListener {
                 Toast.makeText(
@@ -213,9 +219,27 @@ class MainActivity : Activity() {
             }
         }
 
+        val logout = Button(this).apply {
+            text = "تسجيل الخروج"
+            setTextColor(Color.WHITE)
+            backgroundTintList =
+                android.content.res.ColorStateList.valueOf(navy)
+        }
+
+        root.addView(
+            logout,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                55
+            )
+        )
+
+        logout.setOnClickListener {
+            showLogin()
+        }
+
         val scroll = ScrollView(this)
         scroll.addView(root)
-
         setContentView(scroll)
     }
 }
